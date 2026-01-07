@@ -1,0 +1,83 @@
+
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>ডেইলি ব্রেইন রিসেট</title>
+    
+    <!-- PWA & Mobile Meta -->
+    <meta name="theme-color" content="#ffe4e6">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="default">
+    
+    <link rel="icon" type="image/png" href="https://blogger.googleusercontent.com/img/b/R29vZ2xl/AVvXsEiEdo59Ne7sHNZ0w1BFasCDDFL_4j9aoF50xXTk_o0NbEKkJh9leZSFQRTxqJuGV1I0ug08OU38dMOFNMe01_ngwM9HaQqYWjezBQgCSqN3G2c5GN5AFv06HSrmkQ8l62mufbmv9M43RMHFDVlTq4K4hCqSg-ztcHDJ5bCCGYwVwbl7fHziyKMORGZw7o4-/s1024/ChatGPT%20Image%20Jan%207,%202026,%2006_42_33%20PM.png">
+    
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Hind+Siliguri:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        :root {
+            --sat: env(safe-area-inset-top);
+            --sar: env(safe-area-inset-right);
+            --sab: env(safe-area-inset-bottom);
+            --sal: env(safe-area-inset-left);
+        }
+
+        body {
+            font-family: 'Hind Siliguri', sans-serif;
+            transition: background-color 0.5s ease;
+            overflow-x: hidden;
+            -webkit-tap-highlight-color: transparent;
+            min-height: 100dvh;
+        }
+
+        /* Float Animation */
+        @keyframes float {
+            0% { transform: translateY(0px); }
+            50% { transform: translateY(-10px); }
+            100% { transform: translateY(0px); }
+        }
+        .float-icon {
+            animation: float 3s ease-in-out infinite;
+        }
+
+        /* Theme Gradients */
+        .theme-lavender { background: linear-gradient(135deg, #f5f3ff 0%, #ede9fe 100%); }
+        .theme-strawberry { background: linear-gradient(135deg, #fff1f2 0%, #ffe4e6 100%); }
+        .theme-mint { background: linear-gradient(135deg, #f0fdf4 0%, #dcfce7 100%); }
+        .theme-peach { background: linear-gradient(135deg, #fff7ed 0%, #ffedd5 100%); }
+
+        .custom-card {
+            border-radius: 2.5rem;
+            transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+
+        /* Responsive adjustments for tiny screens */
+        @media (max-width: 360px) {
+            .custom-card {
+                padding: 1.5rem !important;
+                border-radius: 2rem;
+            }
+            h1 { font-size: 1.875rem !important; }
+        }
+    </style>
+<script type="importmap">
+{
+  "imports": {
+    "react": "https://esm.sh/react@^19.2.3",
+    "react-dom/": "https://esm.sh/react-dom@^19.2.3/",
+    "react/": "https://esm.sh/react@^19.2.3/",
+    "vite": "https://esm.sh/vite@^7.3.1",
+    "@vitejs/plugin-react": "https://esm.sh/@vitejs/plugin-react@^5.1.2"
+  }
+}
+</script>
+</head>
+<body class="theme-strawberry">
+    <div id="root"></div>
+    <script type="module" src="/index.tsx"></script>
+</body>
+</html>
