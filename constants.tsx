@@ -3,7 +3,7 @@ import { DailyData, LogicQuestion, Vocabulary } from './types';
 
 /**
  * এই ফাইলে বিশাল কন্টেন্ট পুল রয়েছে। 
- * ৩০০+ দিনের ডেটা নিশ্চিত করতে এখানে প্রচুর লজিক পাজল যোগ করা হয়েছে।
+ * লজিক আপডেট করা হয়েছে যাতে প্রতিদিন ভিন্ন ও র্যান্ডম প্রশ্ন আসে।
  */
 
 const LOGIC_POOL: LogicQuestion[] = [
@@ -125,22 +125,46 @@ const REFLECTION_POOL: string[] = [
   "আজকের দিনে আপনার সবচেয়ে বড় সাফল্য কোনটি?"
 ];
 
-// Fallback logic to get index based on day of year
+/**
+ * প্রতিদিন ভিন্ন ডেটা পাওয়ার লজিক। 
+ * ইউজার আইডির ওপর ভিত্তি করে এটি ইউনিক হতে পারে (এখানে লোকাল স্টোরেজ ব্যবহার করে সিড দেওয়া হয়েছে)।
+ */
 export const getDailyData = (): DailyData => {
   const now = new Date();
-  // Ensure we use UTC to make it consistent across timezones for a single day
-  const dayOfYear = Math.floor(now.getTime() / (1000 * 60 * 60 * 24));
+  const dayString = now.toISOString().split('T')[0];
   
-  // ৫টি লজিক প্রশ্ন নির্বাচন (প্রতিদিন ভিন্ন কিন্তু সকল ব্যবহারকারীর জন্য একই)
-  const logicStartIdx = (dayOfYear * 5) % LOGIC_POOL.length;
+  // Simple seed based on date string and potential user identifier
+  const stats = localStorage.getItem('daily_brain_reset_stats');
+  const userSeed = stats ? JSON.parse(stats).userName?.length || 0 : 0;
+  
+  // Hash function for pseudo-randomness
+  const hash = (str: string) => {
+    let h = 0;
+    for (let i = 0; i < str.length; i++) {
+      h = Math.imul(31, h) + str.charCodeAt(i) | 0;
+    }
+    return Math.abs(h);
+  };
+
+  const seed = hash(dayString + userSeed);
+  
+  // ৫টি লজিক প্রশ্ন র্যান্ডম ভাবে নির্বাচন
   const dailyLogic: LogicQuestion[] = [];
-  for (let i = 0; i < 5; i++) {
-    dailyLogic.push(LOGIC_POOL[(logicStartIdx + i) % LOGIC_POOL.length]);
+  const indicesUsed = new Set<number>();
+  
+  while (dailyLogic.length < 5) {
+    const idx = (seed + dailyLogic.length * 7) % LOGIC_POOL.length;
+    if (!indicesUsed.has(idx)) {
+      dailyLogic.push(LOGIC_POOL[idx]);
+      indicesUsed.add(idx);
+    } else {
+        // Fallback if collision
+        dailyLogic.push(LOGIC_POOL[(idx + 1) % LOGIC_POOL.length]);
+    }
   }
 
-  // ১টি ভোকাব ও রিফ্লেকশন নির্বাচন
-  const vocab = VOCAB_POOL[dayOfYear % VOCAB_POOL.length];
-  const reflection = REFLECTION_POOL[dayOfYear % REFLECTION_POOL.length];
+  const vocab = VOCAB_POOL[seed % VOCAB_POOL.length];
+  const reflection = REFLECTION_POOL[seed % REFLECTION_POOL.length];
 
   return {
     logic: dailyLogic,

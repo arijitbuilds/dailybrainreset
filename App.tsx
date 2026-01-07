@@ -77,7 +77,7 @@ const PrimaryButton: React.FC<{ onClick: () => void; children: React.ReactNode; 
 const App: React.FC = () => {
   const [stats, setStats] = useState<UserStats>(getStats());
   const [screen, setScreen] = useState<AppScreen>(AppScreen.HOME);
-  const [dailyData] = useState<DailyData>(getDailyData());
+  const [dailyData, setDailyData] = useState<DailyData>(getDailyData());
   const [currentLogicIndex, setCurrentLogicIndex] = useState(0);
   const [selectedOption, setSelectedOption] = useState<number | null>(null);
   const [isSoundOn, setIsSoundOn] = useState(audioService.isEnabled());
@@ -92,6 +92,11 @@ const App: React.FC = () => {
   useEffect(() => {
     document.body.className = THEMES[currentTheme].bgClass;
   }, [currentTheme]);
+
+  // নতুন ইউজারের জন্য প্রথমবার ডেটা আপডেট
+  useEffect(() => {
+    setDailyData(getDailyData());
+  }, []);
 
   const saveToStorage = (updatedStats: UserStats) => {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(updatedStats));
@@ -149,40 +154,61 @@ const App: React.FC = () => {
     ctx.fillStyle = THEMES[currentTheme].lightHex;
     ctx.fillRect(0, 0, 1080, 1080);
 
-    // Draw card
+    // Draw card container with rounded corners (manual path for better support)
+    const drawRoundedRect = (x: number, y: number, w: number, h: number, r: number) => {
+        ctx.beginPath();
+        ctx.moveTo(x + r, y);
+        ctx.lineTo(x + w - r, y);
+        ctx.quadraticCurveTo(x + w, y, x + w, y + r);
+        ctx.lineTo(x + w, y + h - r);
+        ctx.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
+        ctx.lineTo(x + r, y + h);
+        ctx.quadraticCurveTo(x, y + h, x, y + h - r);
+        ctx.lineTo(x, y + r);
+        ctx.quadraticCurveTo(x, y, x + r, y);
+        ctx.closePath();
+    };
+
     ctx.fillStyle = 'white';
-    ctx.beginPath();
-    ctx.roundRect(140, 140, 800, 800, 100);
+    drawRoundedRect(140, 140, 800, 800, 100);
     ctx.fill();
 
-    // Draw Logo placeholder
+    // Decorative Circle
     ctx.fillStyle = THEMES[currentTheme].hex;
     ctx.beginPath();
-    ctx.arc(540, 300, 100, 0, Math.PI * 2);
+    ctx.arc(540, 320, 80, 0, Math.PI * 2);
     ctx.fill();
 
-    // Text details
+    // Header Text
     ctx.fillStyle = '#1e293b';
-    ctx.font = 'bold 80px Hind Siliguri, sans-serif';
+    ctx.font = 'bold 70px Hind Siliguri, sans-serif';
     ctx.textAlign = 'center';
     ctx.fillText('ডেইলি ব্রেইন রিসেট', 540, 480);
 
+    // Streak Count
     ctx.fillStyle = THEMES[currentTheme].hex;
-    ctx.font = 'black 220px Hind Siliguri, sans-serif';
+    ctx.font = '900 240px Hind Siliguri, sans-serif';
     ctx.fillText(stats.streak.toString(), 540, 720);
 
+    // Footer Message
     ctx.fillStyle = '#64748b';
     ctx.font = 'bold 60px Hind Siliguri, sans-serif';
     ctx.fillText('দিনের স্ট্রিক 🔥', 540, 820);
 
     ctx.font = '500 40px Hind Siliguri, sans-serif';
-    ctx.fillText('আপনিও আজই শুরু করুন!', 540, 920);
+    ctx.fillText('আপনিও আজই শুরু করুন!', 540, 910);
 
-    const link = document.createElement('a');
-    link.download = `streak-${stats.streak}.png`;
-    link.href = canvas.toDataURL('image/png');
-    link.click();
-    audioService.play('success');
+    try {
+        const link = document.createElement('a');
+        link.download = `brain-reset-streak-${stats.streak}.png`;
+        link.href = canvas.toDataURL('image/png');
+        document.body.appendChild(link);
+        link.click();
+        document.body.removeChild(link);
+        audioService.play('success');
+    } catch (e) {
+        alert("ডাউনলোড করতে সমস্যা হয়েছে। দয়া করে স্ক্রিনশট নিন! 🌸");
+    }
   };
 
   const themeConfig = THEMES[currentTheme];
@@ -201,12 +227,14 @@ const App: React.FC = () => {
           <button 
             onClick={() => setShowThemePicker(!showThemePicker)}
             className="w-10 h-10 sm:w-12 sm:h-12 bg-white/80 backdrop-blur-md rounded-xl sm:rounded-2xl shadow-sm flex items-center justify-center text-lg sm:text-xl"
+            aria-label="থিম পরিবর্তন"
           >
             🎨
           </button>
           <button 
             onClick={() => { setIsSoundOn(!isSoundOn); audioService.setEnabled(!isSoundOn); }}
             className="w-10 h-10 sm:w-12 sm:h-12 bg-white/80 backdrop-blur-md rounded-xl sm:rounded-2xl shadow-sm flex items-center justify-center text-lg sm:text-xl"
+            aria-label="শব্দ নিয়ন্ত্রণ"
           >
             {isSoundOn ? '🔊' : '🔇'}
           </button>
@@ -245,7 +273,7 @@ const App: React.FC = () => {
             <Card className="text-center py-8 sm:py-12">
               <div className="text-6xl sm:text-7xl mb-4 float-icon">🔥</div>
               <div className={`text-3xl sm:text-4xl font-black ${themeConfig.accent}`}>{stats.streak} দিনের স্ট্রিক</div>
-              <p className="mt-4 text-slate-500 font-medium">
+              <p className="mt-4 text-slate-500 font-medium px-4">
                 {isCompletedToday() ? 'আজকের লক্ষ্য পূরণ হয়েছে! ✨' : 'আজ না করলে স্ট্রিক ভেঙে যাবে ⚠️'}
               </p>
             </Card>
@@ -257,9 +285,9 @@ const App: React.FC = () => {
         )}
 
         {screen === AppScreen.TASKS && (
-          <div className="flex flex-col items-center gap-6 animate-in fade-in slide-in-from-right-4 duration-500">
+          <div className="flex flex-col items-center gap-6 animate-in fade-in slide-in-from-right-4 duration-500 w-full max-w-md mx-auto">
              <div className={`${themeConfig.textClass} font-bold ${themeConfig.secondary} px-6 py-2 rounded-full`}>আজকের গুরুত্বপূর্ণ কাজ 📝</div>
-             <Card className="p-4">
+             <Card className="p-4 w-full">
                 <div className="flex gap-2 mb-6">
                   <input 
                     type="text" 
@@ -272,6 +300,7 @@ const App: React.FC = () => {
                   <button 
                     onClick={addTask}
                     className={`p-4 rounded-2xl ${themeConfig.btnClass} shadow-md`}
+                    aria-label="কাজ যোগ করুন"
                   >
                     ➕
                   </button>
@@ -281,17 +310,17 @@ const App: React.FC = () => {
                     <p className="text-center text-slate-400 py-8 italic">এখনও কোনো কাজ যোগ করা হয়নি...</p>
                   ) : (
                     tasks.map(task => (
-                      <div key={task.id} className="flex items-center gap-3 p-4 bg-white rounded-2xl shadow-sm border border-slate-50 group">
+                      <div key={task.id} className="flex items-center gap-3 p-4 bg-white rounded-2xl shadow-sm border border-slate-50 group transition-all hover:bg-slate-50">
                         <button 
                           onClick={() => toggleTask(task.id)}
-                          className={`w-8 h-8 rounded-full border-2 flex items-center justify-center transition-all ${task.completed ? 'bg-green-400 border-green-400 text-white' : 'border-slate-200'}`}
+                          className={`w-8 h-8 rounded-full border-2 flex items-center justify-center transition-all flex-shrink-0 ${task.completed ? 'bg-green-400 border-green-400 text-white' : 'border-slate-200'}`}
                         >
                           {task.completed && '✓'}
                         </button>
-                        <span className={`flex-1 font-bold ${task.completed ? 'text-slate-300 line-through' : 'text-slate-700'}`}>{task.text}</span>
+                        <span className={`flex-1 font-bold break-words ${task.completed ? 'text-slate-300 line-through' : 'text-slate-700'}`}>{task.text}</span>
                         <button 
                           onClick={() => deleteTask(task.id)}
-                          className="text-slate-300 hover:text-rose-400 opacity-0 group-hover:opacity-100 transition-all"
+                          className="text-slate-300 hover:text-rose-400 opacity-100 sm:opacity-0 sm:group-hover:opacity-100 transition-all p-2"
                         >
                           🗑️
                         </button>
@@ -318,7 +347,7 @@ const App: React.FC = () => {
                     key={i}
                     onClick={() => { setSelectedOption(i); audioService.play('tap'); }}
                     className={`w-full p-4 rounded-2xl text-left font-bold border-2 transition-all ${
-                      selectedOption === i ? `${themeConfig.primary} text-white border-transparent` : 'bg-white border-slate-50 text-slate-600'
+                      selectedOption === i ? `${themeConfig.primary} text-white border-transparent` : 'bg-white border-slate-50 text-slate-600 active:bg-slate-100'
                     }`}
                   >
                     {opt}
@@ -333,7 +362,10 @@ const App: React.FC = () => {
                   audioService.play('correct');
                   if (currentLogicIndex < 4) { setCurrentLogicIndex(currentLogicIndex + 1); setSelectedOption(null); }
                   else setScreen(AppScreen.VOCAB);
-                } else alert('আবার চেষ্টা করুন! 🌸');
+                } else {
+                    alert('আবার চেষ্টা করুন! 🌸');
+                    setSelectedOption(null);
+                }
               }}
               className={themeConfig.btnClass}
             >
@@ -379,7 +411,7 @@ const App: React.FC = () => {
               <div className="text-7xl mb-4">🎉</div>
               <h2 className="text-2xl sm:text-3xl font-black text-slate-800">অপূর্ব কাজ করেছেন!</h2>
             </div>
-            <Card className="text-center py-10">
+            <Card className="text-center py-10 relative overflow-hidden">
               <div className={`text-6xl font-black ${themeConfig.accent} mb-2`}>{stats.streak}</div>
               <div className="text-slate-400 font-bold uppercase tracking-widest text-sm">দিনের স্ট্রিক 🔥</div>
               <canvas ref={canvasRef} width="1080" height="1080" className="hidden"></canvas>
@@ -389,8 +421,8 @@ const App: React.FC = () => {
                 ফটো ডাউনলোড করুন 📸
               </PrimaryButton>
               <button 
-                onClick={() => { navigator.clipboard.writeText(`আমি টানা ${stats.streak} দিন ডেইলি ব্রেইন রিসেট করছি! ✨`); alert('কপি হয়েছে! 🎀'); }}
-                className="w-full py-4 font-bold text-slate-500 bg-white/50 rounded-[2rem]"
+                onClick={() => { navigator.clipboard.writeText(`আমি টানা ${stats.streak} দিন ডেইলি ব্রেইন রিসেট করছি! ✨ আপনিও আজই শুরু করুন!`); alert('কপি হয়েছে! 🎀'); }}
+                className="w-full py-4 font-bold text-slate-500 bg-white/50 rounded-[2rem] active:bg-white/80 transition-all"
               >
                 টেক্সট কপি করুন 🎀
               </button>
@@ -400,67 +432,72 @@ const App: React.FC = () => {
 
         {screen === AppScreen.SETTINGS && (
           <div className="flex flex-col items-center gap-6 animate-in fade-in duration-500">
-            <Card className="p-6">
+            <Card className="p-6 w-full">
               <h3 className="text-xl font-bold mb-4">প্রোফাইল সেটিংস 👤</h3>
               <input 
                 type="text" 
                 value={tempName}
                 onChange={(e) => setTempName(e.target.value)}
                 placeholder="আপনার নাম"
-                className="w-full p-4 rounded-2xl border-2 border-slate-50 mb-4 outline-none focus:border-rose-200 font-bold"
+                className="w-full p-4 rounded-2xl border-2 border-slate-50 mb-4 outline-none focus:border-rose-200 font-bold text-slate-700"
               />
               <button 
                 onClick={() => { saveToStorage({...stats, userName: tempName}); alert('সেভ হয়েছে! ✨'); }}
-                className={`w-full py-3 rounded-2xl font-bold ${themeConfig.btnClass}`}
+                className={`w-full py-4 rounded-2xl font-bold ${themeConfig.btnClass}`}
               >
                 নাম সেভ করুন
               </button>
             </Card>
             <div className="flex flex-col gap-3 w-full">
-              <button onClick={() => setScreen(AppScreen.ABOUT)} className="text-slate-400 font-bold py-2 underline">আমাদের সম্পর্কে</button>
-              <button onClick={() => setScreen(AppScreen.PRIVACY)} className="text-slate-400 font-bold py-2 underline">গোপনীয়তা নীতি</button>
+              <button onClick={() => setScreen(AppScreen.ABOUT)} className="text-slate-400 font-bold py-2 underline hover:text-slate-600 transition-all">আমাদের সম্পর্কে</button>
+              <button onClick={() => setScreen(AppScreen.PRIVACY)} className="text-slate-400 font-bold py-2 underline hover:text-slate-600 transition-all">গোপনীয়তা নীতি</button>
             </div>
           </div>
         )}
 
-        {screen === AppScreen.ABOUT && (
-          <div className="animate-in fade-in slide-in-from-bottom-4">
-            <Card className="prose prose-slate">
-              <h2 className="text-2xl font-black mb-4">আমাদের সম্পর্কে 🌸</h2>
-              <p className="text-slate-600 leading-relaxed font-medium">
-                "ডেইলি ব্রেইন রিসেট" হলো একটি সাধারণ কিন্তু শক্তিশালী অ্যাপ যা আপনাকে প্রতিদিন মাত্র ২ মিনিট সময় দিয়ে একটি সুন্দর মানসিক অভ্যাস গড়তে সাহায্য করে। বিশেষ করে ছাত্র এবং যুবকদের জন্য ডিজাইন করা এই অ্যাপটি আপনার লজিক্যাল চিন্তাভাবনা বাড়াতে এবং আত্ম-উপলব্ধি করতে সাহায্য করবে।
-              </p>
-              <PrimaryButton onClick={() => setScreen(AppScreen.SETTINGS)} className={`mt-6 ${themeConfig.btnClass}`}>ফিরে যান</PrimaryButton>
-            </Card>
-          </div>
-        )}
-
-        {screen === AppScreen.PRIVACY && (
-          <div className="animate-in fade-in slide-in-from-bottom-4">
-            <Card className="prose prose-slate">
-              <h2 className="text-2xl font-black mb-4">গোপনীয়তা নীতি 🛡️</h2>
-              <ul className="text-slate-600 list-disc pl-5 space-y-2 font-medium">
-                <li>আমরা কোনো ব্যক্তিগত তথ্য সংগ্রহ করি না।</li>
-                <li>আপনার ফোনের LocalStorage-এ শুধুমাত্র আপনার স্ট্রিক এবং সেটিংস সেভ থাকে।</li>
-                <li>কোনো থার্ড পার্টি কোম্পানির সাথে তথ্য শেয়ার করা হয় না।</li>
-                <li>আপনি যেকোনো সময় ব্রাউজার ডাটা ক্লিয়ার করে সব তথ্য মুছে ফেলতে পারেন।</li>
-              </ul>
+        {(screen === AppScreen.ABOUT || screen === AppScreen.PRIVACY) && (
+          <div className="animate-in fade-in slide-in-from-bottom-4 w-full">
+            <Card className="prose prose-slate w-full max-w-md mx-auto">
+              <h2 className="text-2xl font-black mb-4">
+                  {screen === AppScreen.ABOUT ? 'আমাদের সম্পর্কে 🌸' : 'গোপনীয়তা নীতি 🛡️'}
+              </h2>
+              {screen === AppScreen.ABOUT ? (
+                  <p className="text-slate-600 leading-relaxed font-medium">
+                    "ডেইলি ব্রেইন রিসেট" হলো একটি সাধারণ কিন্তু শক্তিশালী অ্যাপ যা আপনাকে প্রতিদিন মাত্র ২ মিনিট সময় দিয়ে একটি সুন্দর মানসিক অভ্যাস গড়তে সাহায্য করে। বিশেষ করে ছাত্র এবং যুবকদের জন্য ডিজাইন করা এই অ্যাপটি আপনার লজিক্যাল চিন্তাভাবনা বাড়াতে এবং আত্ম-উপলব্ধি করতে সাহায্য করবে।
+                  </p>
+              ) : (
+                  <ul className="text-slate-600 list-disc pl-5 space-y-2 font-medium">
+                    <li>আমরা কোনো ব্যক্তিগত তথ্য সংগ্রহ করি না।</li>
+                    <li>আপনার ফোনের LocalStorage-এ শুধুমাত্র আপনার স্ট্রিক এবং সেটিংস সেভ থাকে।</li>
+                    <li>কোনো থার্ড পার্টি কোম্পানির সাথে তথ্য শেয়ার করা হয় না।</li>
+                    <li>আপনি যেকোনো সময় ব্রাউজার ডাটা ক্লিয়ার করে সব তথ্য মুছে ফেলতে পারেন।</li>
+                  </ul>
+              )}
               <PrimaryButton onClick={() => setScreen(AppScreen.SETTINGS)} className={`mt-6 ${themeConfig.btnClass}`}>ফিরে যান</PrimaryButton>
             </Card>
           </div>
         )}
       </main>
 
-      <footer className="fixed bottom-0 left-0 right-0 bg-white/60 backdrop-blur-xl border-t border-white/20 py-4 flex justify-around items-center px-4 max-w-lg mx-auto z-40 rounded-t-[2.5rem] shadow-2xl safe-area-bottom">
-        <button onClick={() => setScreen(AppScreen.HOME)} className={`flex flex-col items-center gap-1 transition-all ${screen === AppScreen.HOME ? themeConfig.accent : 'text-slate-400'}`}>
+      <footer className="fixed bottom-0 left-0 right-0 bg-white/80 backdrop-blur-xl border-t border-white/20 py-4 flex justify-around items-center px-4 max-w-lg mx-auto z-40 rounded-t-[2.5rem] shadow-2xl safe-area-bottom">
+        <button 
+            onClick={() => { audioService.play('tap'); setScreen(AppScreen.HOME); }} 
+            className={`flex flex-col items-center gap-1 transition-all ${screen === AppScreen.HOME ? themeConfig.accent : 'text-slate-400 opacity-60'}`}
+        >
           <span className="text-xl">🏠</span>
           <span className="text-[10px] font-bold">হোম</span>
         </button>
-        <button onClick={() => setScreen(AppScreen.TASKS)} className={`flex flex-col items-center gap-1 transition-all ${screen === AppScreen.TASKS ? themeConfig.accent : 'text-slate-400'}`}>
+        <button 
+            onClick={() => { audioService.play('tap'); setScreen(AppScreen.TASKS); }} 
+            className={`flex flex-col items-center gap-1 transition-all ${screen === AppScreen.TASKS ? themeConfig.accent : 'text-slate-400 opacity-60'}`}
+        >
           <span className="text-xl">📝</span>
           <span className="text-[10px] font-bold">কাজ</span>
         </button>
-        <button onClick={() => setScreen(AppScreen.SETTINGS)} className={`flex flex-col items-center gap-1 transition-all ${screen === AppScreen.SETTINGS ? themeConfig.accent : 'text-slate-400'}`}>
+        <button 
+            onClick={() => { audioService.play('tap'); setScreen(AppScreen.SETTINGS); }} 
+            className={`flex flex-col items-center gap-1 transition-all ${screen === AppScreen.SETTINGS ? themeConfig.accent : 'text-slate-400 opacity-60'}`}
+        >
           <span className="text-xl">⚙️</span>
           <span className="text-[10px] font-bold">সেটিংস</span>
         </button>
