@@ -135,10 +135,31 @@ const App: React.FC = () => {
     setStats(updatedStats);
   };
 
+  const handleResetData = () => {
+    const confirmReset = window.confirm("আপনি কি নিশ্চিত যে আপনি সব ডাটা মুছে ফেলতে চান? এটি আপনার স্ট্রিক এবং সব টাস্ক ডিলিট করে দেবে। ⚠️");
+    if (confirmReset) {
+      localStorage.removeItem(STORAGE_KEY);
+      localStorage.removeItem(PACK_STORAGE_KEY);
+      setStats({ streak: 0, lastCompletedDate: null, userName: '', tasks: [] });
+      setTasks([]);
+      setTempName('');
+      setCurrentTheme('strawberry');
+      setScreen(AppScreen.HOME);
+      audioService.play('tap');
+      alert("সব ডাটা মুছে ফেলা হয়েছে! 🪄");
+    }
+  };
+
   const handleStart = () => {
     if (isLoading || !dailyData) return;
-    triggerAd(); // Open ad on start
-    isCompletedToday() ? setScreen(AppScreen.RESULT) : setScreen(AppScreen.LOGIC);
+    
+    // Only trigger ad if not yet completed today
+    if (!isCompletedToday()) {
+      triggerAd(); 
+      setScreen(AppScreen.LOGIC);
+    } else {
+      setScreen(AppScreen.RESULT);
+    }
   };
 
   const handleFinish = () => {
@@ -179,7 +200,6 @@ const App: React.FC = () => {
   };
 
   const handleShare = async () => {
-    triggerAd(); // Open ad on share
     const shareText = `আমি টানা ${stats.streak} দিন 'ডেইলি ব্রেইন রিসেট' সম্পন্ন করেছি! 🔥 আপনিও নিজের মানসিক সতেজতা ফেরাতে আজই শুরু করুন!`;
     const shareUrl = window.location.origin;
 
@@ -202,7 +222,7 @@ const App: React.FC = () => {
   };
 
   const downloadStreakCard = () => {
-    triggerAd(); // Open ad on download
+    triggerAd(); // Keep Ad here as a small reward for completion
     const canvas = canvasRef.current;
     if (!canvas) return;
     const ctx = canvas.getContext('2d');
@@ -278,14 +298,14 @@ const App: React.FC = () => {
         <div className="flex gap-2 sm:gap-3">
           <button 
             onClick={() => setShowThemePicker(!showThemePicker)}
-            className="w-10 h-10 sm:w-12 sm:h-12 bg-white/80 backdrop-blur-md rounded-xl sm:rounded-2xl shadow-sm flex items-center justify-center text-lg sm:text-xl"
+            className="w-10 h-10 sm:w-12 h-12 bg-white/80 backdrop-blur-md rounded-xl sm:rounded-2xl shadow-sm flex items-center justify-center text-lg sm:text-xl"
             aria-label="থিম পরিবর্তন"
           >
             🎨
           </button>
           <button 
             onClick={() => { setIsSoundOn(!isSoundOn); audioService.setEnabled(!isSoundOn); }}
-            className="w-10 h-10 sm:w-12 sm:h-12 bg-white/80 backdrop-blur-md rounded-xl sm:rounded-2xl shadow-sm flex items-center justify-center text-lg sm:text-xl"
+            className="w-10 h-10 sm:w-12 h-12 bg-white/80 backdrop-blur-md rounded-xl sm:rounded-2xl shadow-sm flex items-center justify-center text-lg sm:text-xl"
             aria-label="শব্দ নিয়ন্ত্রণ"
           >
             {isSoundOn ? '🔊' : '🔇'}
@@ -479,7 +499,7 @@ const App: React.FC = () => {
                 শেয়ার করুন 🚀
               </button>
               <button 
-                onClick={() => { triggerAd(); navigator.clipboard.writeText(`আমি টানা ${stats.streak} দিন ডেইলি ব্রেইন রিসেট করছি! ✨ আপনিও আজই শুরু করুন!`); alert('কপি হয়েছে! 🎀'); }}
+                onClick={() => { audioService.play('tap'); navigator.clipboard.writeText(`আমি টানা ${stats.streak} দিন ডেইলি ব্রেইন রিসেট করছি! ✨ আপনিও আজই শুরু করুন!`); alert('কপি হয়েছে! 🎀'); }}
                 className="w-full py-4 font-bold text-slate-500 bg-white/50 rounded-[2rem] active:bg-white/80 transition-all"
               >
                 টেক্সট কপি করুন 🎀
@@ -500,15 +520,25 @@ const App: React.FC = () => {
                 className="w-full p-4 rounded-2xl border-2 border-slate-50 mb-4 outline-none focus:border-rose-200 font-bold text-slate-700"
               />
               <button 
-                onClick={() => { triggerAd(); saveToStorage({...stats, userName: tempName}); alert('সেভ হয়েছে! ✨'); }}
+                onClick={() => { audioService.play('tap'); saveToStorage({...stats, userName: tempName}); alert('সেভ হয়েছে! ✨'); }}
                 className={`w-full py-4 rounded-2xl font-bold ${themeConfig.btnClass}`}
               >
                 নাম সেভ করুন
               </button>
+
+              <div className="mt-8 pt-6 border-t border-slate-100">
+                <p className="text-slate-400 text-xs font-bold uppercase tracking-wider mb-4">বিপজ্জনক এলাকা ⚠️</p>
+                <button 
+                  onClick={handleResetData}
+                  className="w-full py-3 rounded-2xl border-2 border-rose-100 text-rose-500 font-bold hover:bg-rose-50 active:scale-95 transition-all flex items-center justify-center gap-2"
+                >
+                  🗑️ সব ডাটা মুছে ফেলুন
+                </button>
+              </div>
             </Card>
             <div className="flex flex-col gap-3 w-full">
-              <button onClick={() => { triggerAd(); setScreen(AppScreen.ABOUT); }} className="text-slate-400 font-bold py-2 underline hover:text-slate-600 transition-all">আমাদের সম্পর্কে</button>
-              <button onClick={() => { triggerAd(); setScreen(AppScreen.PRIVACY); }} className="text-slate-400 font-bold py-2 underline hover:text-slate-600 transition-all">গোপনীয়তা নীতি</button>
+              <button onClick={() => { audioService.play('tap'); setScreen(AppScreen.ABOUT); }} className="text-slate-400 font-bold py-2 underline hover:text-slate-600 transition-all">আমাদের সম্পর্কে</button>
+              <button onClick={() => { audioService.play('tap'); setScreen(AppScreen.PRIVACY); }} className="text-slate-400 font-bold py-2 underline hover:text-slate-600 transition-all">গোপনীয়তা নীতি</button>
             </div>
           </div>
         )}
@@ -531,7 +561,6 @@ const App: React.FC = () => {
                         target="_blank" 
                         rel="noopener noreferrer"
                         className={`inline-flex items-center gap-2 font-bold ${themeConfig.accent} hover:underline`}
-                        onClick={triggerAd}
                       >
                         arijitmahata.vercel.app 🌐
                       </a>
