@@ -4,6 +4,9 @@ import { AppScreen, UserStats, DailyData, AppTheme, Task } from './types';
 import { getStats, updateStatsAfterCompletion, isCompletedToday } from './services/streakService';
 import { getDailyData } from './constants';
 import { audioService } from './services/audioService';
+import { generateDailyPack } from './services/aiService';
+
+const SMART_LINK = 'https://www.effectivegatecpm.com/fm370rjdv?key=8b97b7a0a0fa16ccdd1dab5cb9b802b5';
 
 const THEMES: Record<AppTheme, { name: string; primary: string; secondary: string; accent: string; bgClass: string; btnClass: string; textClass: string; hex: string; lightHex: string }> = {
   lavender: {
@@ -53,7 +56,12 @@ const THEMES: Record<AppTheme, { name: string; primary: string; secondary: strin
 };
 
 const STORAGE_KEY = 'daily_brain_reset_stats';
+const PACK_STORAGE_KEY = 'daily_brain_reset_pack';
 const LOGO_URL = "https://blogger.googleusercontent.com/img/b/R29vZ2xl/AVvXsEiEdo59Ne7sHNZ0w1BFasCDDFL_4j9aoF50xXTk_o0NbEKkJh9leZSFQRTxqJuGV1I0ug08OU38dMOFNMe01_ngwM9HaQqYWjezBQgCSqN3G2c5GN5AFv06HSrmkQ8l62mufbmv9M43RMHFDVlTq4K4hCqSg-ztcHDJ5bCCGYwVwbl7fHziyKMORGZw7o4-/s1024/ChatGPT%20Image%20Jan%207,%202026,%2006_42_33%20PM.png";
+
+const triggerAd = () => {
+    window.open(SMART_LINK, '_blank');
+};
 
 const Card: React.FC<{ children: React.ReactNode; className?: string }> = ({ children, className = "" }) => (
   <div className={`bg-white/70 backdrop-blur-sm custom-card border border-white/50 p-6 sm:p-8 w-full max-w-md mx-auto shadow-xl shadow-slate-200/50 ${className}`}>
@@ -77,7 +85,7 @@ const PrimaryButton: React.FC<{ onClick: () => void; children: React.ReactNode; 
 const App: React.FC = () => {
   const [stats, setStats] = useState<UserStats>(getStats());
   const [screen, setScreen] = useState<AppScreen>(AppScreen.HOME);
-  const [dailyData, setDailyData] = useState<DailyData>(getDailyData());
+  const [dailyData, setDailyData] = useState<DailyData | null>(null);
   const [currentLogicIndex, setCurrentLogicIndex] = useState(0);
   const [selectedOption, setSelectedOption] = useState<number | null>(null);
   const [isSoundOn, setIsSoundOn] = useState(audioService.isEnabled());
@@ -86,6 +94,7 @@ const App: React.FC = () => {
   const [tasks, setTasks] = useState<Task[]>(stats.tasks || []);
   const [tempName, setTempName] = useState(stats.userName || '');
   const [newTaskText, setNewTaskText] = useState('');
+  const [isLoading, setIsLoading] = useState(false);
 
   const canvasRef = useRef<HTMLCanvasElement>(null);
 
@@ -93,10 +102,33 @@ const App: React.FC = () => {
     document.body.className = THEMES[currentTheme].bgClass;
   }, [currentTheme]);
 
-  // নতুন ইউজারের জন্য প্রথমবার ডেটা আপডেট
   useEffect(() => {
-    setDailyData(getDailyData());
-  }, []);
+    const loadData = async () => {
+      const today = new Date().toDateString();
+      const cached = localStorage.getItem(PACK_STORAGE_KEY);
+      
+      if (cached) {
+        const { date, data } = JSON.parse(cached);
+        if (date === today) {
+          setDailyData(data);
+          return;
+        }
+      }
+
+      setIsLoading(true);
+      try {
+        const newData = await generateDailyPack(stats.userName);
+        setDailyData(newData);
+        localStorage.setItem(PACK_STORAGE_KEY, JSON.stringify({ date: today, data: newData }));
+      } catch (e) {
+        setDailyData(getDailyData());
+      } finally {
+        setIsLoading(false);
+      }
+    };
+
+    loadData();
+  }, [stats.userName]);
 
   const saveToStorage = (updatedStats: UserStats) => {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(updatedStats));
@@ -104,6 +136,8 @@ const App: React.FC = () => {
   };
 
   const handleStart = () => {
+    if (isLoading || !dailyData) return;
+    triggerAd(); // Open ad on start
     isCompletedToday() ? setScreen(AppScreen.RESULT) : setScreen(AppScreen.LOGIC);
   };
 
@@ -144,17 +178,39 @@ const App: React.FC = () => {
     audioService.play('tap');
   };
 
+  const handleShare = async () => {
+    triggerAd(); // Open ad on share
+    const shareText = `আমি টানা ${stats.streak} দিন 'ডেইলি ব্রেইন রিসেট' সম্পন্ন করেছি! 🔥 আপনিও নিজের মানসিক সতেজতা ফেরাতে আজই শুরু করুন!`;
+    const shareUrl = window.location.origin;
+
+    if (navigator.share) {
+      try {
+        await navigator.share({
+          title: 'ডেইলি ব্রেইন রিসেট',
+          text: shareText,
+          url: shareUrl,
+        });
+        audioService.play('success');
+      } catch (err) {
+        console.log('Share failed', err);
+      }
+    } else {
+      navigator.clipboard.writeText(`${shareText} ${shareUrl}`);
+      alert('শেয়ার করার লিংক কপি করা হয়েছে! 🎀');
+      audioService.play('tap');
+    }
+  };
+
   const downloadStreakCard = () => {
+    triggerAd(); // Open ad on download
     const canvas = canvasRef.current;
     if (!canvas) return;
     const ctx = canvas.getContext('2d');
     if (!ctx) return;
 
-    // Draw background
     ctx.fillStyle = THEMES[currentTheme].lightHex;
     ctx.fillRect(0, 0, 1080, 1080);
 
-    // Draw card container with rounded corners (manual path for better support)
     const drawRoundedRect = (x: number, y: number, w: number, h: number, r: number) => {
         ctx.beginPath();
         ctx.moveTo(x + r, y);
@@ -173,24 +229,20 @@ const App: React.FC = () => {
     drawRoundedRect(140, 140, 800, 800, 100);
     ctx.fill();
 
-    // Decorative Circle
     ctx.fillStyle = THEMES[currentTheme].hex;
     ctx.beginPath();
     ctx.arc(540, 320, 80, 0, Math.PI * 2);
     ctx.fill();
 
-    // Header Text
     ctx.fillStyle = '#1e293b';
     ctx.font = 'bold 70px Hind Siliguri, sans-serif';
     ctx.textAlign = 'center';
     ctx.fillText('ডেইলি ব্রেইন রিসেট', 540, 480);
 
-    // Streak Count
     ctx.fillStyle = THEMES[currentTheme].hex;
     ctx.font = '900 240px Hind Siliguri, sans-serif';
     ctx.fillText(stats.streak.toString(), 540, 720);
 
-    // Footer Message
     ctx.fillStyle = '#64748b';
     ctx.font = 'bold 60px Hind Siliguri, sans-serif';
     ctx.fillText('দিনের স্ট্রিক 🔥', 540, 820);
@@ -278,8 +330,8 @@ const App: React.FC = () => {
               </p>
             </Card>
 
-            <PrimaryButton onClick={handleStart} className={themeConfig.btnClass}>
-              {isCompletedToday() ? "আজকের ফলাফল দেখুন ✨" : "ব্রেইন রিসেট শুরু করুন 🪄"}
+            <PrimaryButton onClick={handleStart} className={themeConfig.btnClass} disabled={isLoading && !isCompletedToday()}>
+              {isCompletedToday() ? "আজকের ফলাফল দেখুন ✨" : (isLoading ? "লোড হচ্ছে..." : "ব্রেইন রিসেট শুরু করুন 🪄")}
             </PrimaryButton>
           </div>
         )}
@@ -332,7 +384,7 @@ const App: React.FC = () => {
           </div>
         )}
 
-        {screen === AppScreen.LOGIC && (
+        {screen === AppScreen.LOGIC && dailyData && (
           <div className="flex flex-col items-center gap-6 animate-in fade-in slide-in-from-right-4 duration-500">
             <div className={`${themeConfig.textClass} font-bold ${themeConfig.secondary} px-6 py-2 rounded-full text-sm sm:text-base`}>
               ধাঁধা সমাধান ({currentLogicIndex + 1}/৫) 🧩
@@ -374,7 +426,7 @@ const App: React.FC = () => {
           </div>
         )}
 
-        {screen === AppScreen.VOCAB && (
+        {screen === AppScreen.VOCAB && dailyData && (
           <div className="flex flex-col items-center gap-6 animate-in fade-in slide-in-from-right-4">
             <div className={`${themeConfig.textClass} font-bold ${themeConfig.secondary} px-6 py-2 rounded-full`}>নতুন শব্দ শিখুন 📖</div>
             <Card className="text-center py-10">
@@ -390,7 +442,7 @@ const App: React.FC = () => {
           </div>
         )}
 
-        {screen === AppScreen.REFLECTION && (
+        {screen === AppScreen.REFLECTION && dailyData && (
           <div className="flex flex-col items-center gap-6 animate-in fade-in slide-in-from-right-4">
             <div className={`${themeConfig.textClass} font-bold ${themeConfig.secondary} px-6 py-2 rounded-full`}>আজকের চিন্তা 💭</div>
             <Card className="text-center py-12">
@@ -421,7 +473,13 @@ const App: React.FC = () => {
                 ফটো ডাউনলোড করুন 📸
               </PrimaryButton>
               <button 
-                onClick={() => { navigator.clipboard.writeText(`আমি টানা ${stats.streak} দিন ডেইলি ব্রেইন রিসেট করছি! ✨ আপনিও আজই শুরু করুন!`); alert('কপি হয়েছে! 🎀'); }}
+                onClick={handleShare}
+                className="w-full py-4 sm:py-5 px-6 rounded-[2rem] text-base sm:text-lg font-bold transition-all active:scale-95 bg-blue-500 hover:bg-blue-600 text-white shadow-lg flex items-center justify-center gap-2"
+              >
+                শেয়ার করুন 🚀
+              </button>
+              <button 
+                onClick={() => { triggerAd(); navigator.clipboard.writeText(`আমি টানা ${stats.streak} দিন ডেইলি ব্রেইন রিসেট করছি! ✨ আপনিও আজই শুরু করুন!`); alert('কপি হয়েছে! 🎀'); }}
                 className="w-full py-4 font-bold text-slate-500 bg-white/50 rounded-[2rem] active:bg-white/80 transition-all"
               >
                 টেক্সট কপি করুন 🎀
@@ -442,15 +500,15 @@ const App: React.FC = () => {
                 className="w-full p-4 rounded-2xl border-2 border-slate-50 mb-4 outline-none focus:border-rose-200 font-bold text-slate-700"
               />
               <button 
-                onClick={() => { saveToStorage({...stats, userName: tempName}); alert('সেভ হয়েছে! ✨'); }}
+                onClick={() => { triggerAd(); saveToStorage({...stats, userName: tempName}); alert('সেভ হয়েছে! ✨'); }}
                 className={`w-full py-4 rounded-2xl font-bold ${themeConfig.btnClass}`}
               >
                 নাম সেভ করুন
               </button>
             </Card>
             <div className="flex flex-col gap-3 w-full">
-              <button onClick={() => setScreen(AppScreen.ABOUT)} className="text-slate-400 font-bold py-2 underline hover:text-slate-600 transition-all">আমাদের সম্পর্কে</button>
-              <button onClick={() => setScreen(AppScreen.PRIVACY)} className="text-slate-400 font-bold py-2 underline hover:text-slate-600 transition-all">গোপনীয়তা নীতি</button>
+              <button onClick={() => { triggerAd(); setScreen(AppScreen.ABOUT); }} className="text-slate-400 font-bold py-2 underline hover:text-slate-600 transition-all">আমাদের সম্পর্কে</button>
+              <button onClick={() => { triggerAd(); setScreen(AppScreen.PRIVACY); }} className="text-slate-400 font-bold py-2 underline hover:text-slate-600 transition-all">গোপনীয়তা নীতি</button>
             </div>
           </div>
         )}
@@ -462,9 +520,23 @@ const App: React.FC = () => {
                   {screen === AppScreen.ABOUT ? 'আমাদের সম্পর্কে 🌸' : 'গোপনীয়তা নীতি 🛡️'}
               </h2>
               {screen === AppScreen.ABOUT ? (
-                  <p className="text-slate-600 leading-relaxed font-medium">
-                    "ডেইলি ব্রেইন রিসেট" হলো একটি সাধারণ কিন্তু শক্তিশালী অ্যাপ যা আপনাকে প্রতিদিন মাত্র ২ মিনিট সময় দিয়ে একটি সুন্দর মানসিক অভ্যাস গড়তে সাহায্য করে। বিশেষ করে ছাত্র এবং যুবকদের জন্য ডিজাইন করা এই অ্যাপটি আপনার লজিক্যাল চিন্তাভাবনা বাড়াতে এবং আত্ম-উপলব্ধি করতে সাহায্য করবে।
-                  </p>
+                  <div className="space-y-4">
+                    <p className="text-slate-600 leading-relaxed font-medium">
+                      "ডেইলি ব্রেইন রিসেট" হলো একটি সাধারণ কিন্তু শক্তিশালী অ্যাপ যা আপনাকে প্রতিদিন মাত্র ২ মিনিট সময় দিয়ে একটি সুন্দর মানসিক অভ্যাস গড়তে সাহায্য করে। বিশেষ করে ছাত্র এবং যুবকদের জন্য ডিজাইন করা এই অ্যাপটি আপনার লজিক্যাল চিন্তাভাবনা বাড়াতে এবং আত্ম-উপলব্ধি করতে সাহায্য করবে।
+                    </p>
+                    <div className="pt-4 border-t border-slate-100">
+                      <p className="text-slate-500 text-sm font-bold mb-2 uppercase tracking-wider">অফিসিয়াল ওয়েবসাইট</p>
+                      <a 
+                        href="https://arijitmahata.vercel.app/" 
+                        target="_blank" 
+                        rel="noopener noreferrer"
+                        className={`inline-flex items-center gap-2 font-bold ${themeConfig.accent} hover:underline`}
+                        onClick={triggerAd}
+                      >
+                        arijitmahata.vercel.app 🌐
+                      </a>
+                    </div>
+                  </div>
               ) : (
                   <ul className="text-slate-600 list-disc pl-5 space-y-2 font-medium">
                     <li>আমরা কোনো ব্যক্তিগত তথ্য সংগ্রহ করি না।</li>
