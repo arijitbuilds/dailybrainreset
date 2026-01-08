@@ -2,17 +2,16 @@
 import { GoogleGenAI, Type } from "@google/genai";
 import { DailyData } from "../types";
 
-// API Key is handled via process.env.API_KEY as per instructions
-const ai = new GoogleGenAI({ apiKey: process.env.API_KEY });
-
 export const generateDailyPack = async (userName: string = "User"): Promise<DailyData> => {
+  // Initialize inside the function to avoid top-level 'process is not defined' error in browsers
+  const ai = new GoogleGenAI({ apiKey: process.env.API_KEY as string });
+  
   const userSeed = Math.random().toString(36).substring(7);
   const today = new Date().toDateString();
 
   const prompt = `Generate a unique "Daily Brain Reset" pack for a user named ${userName}. 
   The pack must be unique (variation ID: ${userSeed}) and appropriate for today (${today}).
   Ensure the logic puzzles are diverse and challenging but solvable.
-  Pick from a conceptual pool of 30,000+ possible variations of logical riddles, vocabulary, and reflections.
   Language: Bengali (বাংলা).
   
   Requirements:
@@ -63,7 +62,7 @@ export const generateDailyPack = async (userName: string = "User"): Promise<Dail
     const data = JSON.parse(response.text || "{}");
     return data as DailyData;
   } catch (error) {
-    console.error("AI Generation failed, falling back to local pool", error);
+    console.error("AI Generation failed", error);
     throw error;
   }
 };
