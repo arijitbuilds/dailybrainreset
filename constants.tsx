@@ -2,8 +2,7 @@
 import { DailyData, LogicQuestion, Vocabulary } from './types';
 
 /**
- * এই ফাইলে বিশাল কন্টেন্ট পুল রয়েছে। 
- * লজিক আপডেট করা হয়েছে যাতে প্রতিদিন ভিন্ন ও র্যান্ডম প্রশ্ন আসে।
+ * এই ফাইলটি শুধুমাত্র তখন ব্যবহার করা হয় যখন Gemini AI কোনো কারণে কাজ করে না।
  */
 
 const LOGIC_POOL: LogicQuestion[] = [
@@ -64,12 +63,12 @@ const LOGIC_POOL: LogicQuestion[] = [
   { question: "রংধনুর মাঝখানের রং কোনটি?", options: ["লাল", "নীল", "সবুজ", "হলুদ"], correctIndex: 2 },
   { question: "কোন রঙের আলো সবথেকে দূরে দেখা যায়?", options: ["সাদা", "হলুদ", "লাল", "সবুজ"], correctIndex: 2 },
   { question: "কোন প্রাণী জিভ দিয়ে কান পরিষ্কার করে?", options: ["জিরাফ", "হাতি", "উট", "হরিণ"], correctIndex: 0 },
-  { question: "সবচেয়ে গরম গ্রহ কোনটি?", options: ["মঙ্গল", "শুক্র", "বুধ", "বৃহস্পতি"], correctIndex: 1 },
+  { question: "সবচেয়ে গরম গ্রহ কোনটি?", options: ["মঙ্গল", "শুক্র", "বুধ", "বৃহস্পতি"], correctIndex: 1 },
   { question: "পৃথিবীর কভার বা খোলসকে কী বলা হয়?", options: ["ক্রাস্ট", "ম্যান্টল", "কোর", "স্তর"], correctIndex: 0 },
   { question: "কোন গ্যাস আগুন নেভাতে সাহায্য করে?", options: ["অক্সিজেন", "নাইট্রোজেন", "কার্বন ডাই অক্সাইড", "হাইড্রোজেন"], correctIndex: 2 },
   { question: "কোন প্রাণীর কান নেই?", options: ["সাপ", "টিকটিকি", "ব্যাঙ", "মাছ"], correctIndex: 0 },
   { question: "পিঁপড়ের কয়টি পা থাকে?", options: ["৪টি", "৬টি", "৮টি", "১০টি"], correctIndex: 1 },
-  { question: "সবচেয়ে বড় মহাসাগর কোনটি?", options: ["আটলান্টিক", "প্রশান্ত মহাসাগর", "ভারত মহাসাগর", "আর্কটিক"], correctIndex: 1 },
+  { question: "সবচেয়ে বড় মহাসাগর কোনটি?", options: ["আটলান্টিক", "প্রশান্ত মহাসাগর", "ভারত মহাসাগর", "আর্কটিক"], correctIndex: 1 },
   { question: "কোন দেশে সাদা হাতি পাওয়া যায়?", options: ["থাইল্যান্ড", "ভারত", "শ্রীলঙ্কা", "নেপাল"], correctIndex: 0 },
   { question: "সবচেয়ে লম্বা প্রাণী কোনটি?", options: ["হাতি", "জিরাফ", "উট", "উটপাখি"], correctIndex: 1 },
   { question: "মাছের নিঃশ্বাস নেওয়ার অঙ্গ কোনটি?", options: ["ফুসফুস", "ফুলকা", "নাক", "ত্বক"], correctIndex: 1 },
@@ -126,18 +125,16 @@ const REFLECTION_POOL: string[] = [
 ];
 
 /**
- * প্রতিদিন ভিন্ন ডেটা পাওয়ার লজিক। 
- * ইউজার আইডির ওপর ভিত্তি করে এটি ইউনিক হতে পারে (এখানে লোকাল স্টোরেজ ব্যবহার করে সিড দেওয়া হয়েছে)।
+ * প্রতিদিন এবং প্রতি ইউজারের জন্য ভিন্ন ডাটা পাওয়ার ইউনিক লজিক।
  */
 export const getDailyData = (): DailyData => {
   const now = new Date();
   const dayString = now.toISOString().split('T')[0];
   
-  // Simple seed based on date string and potential user identifier
-  const stats = localStorage.getItem('daily_brain_reset_stats');
-  const userSeed = stats ? JSON.parse(stats).userName?.length || 0 : 0;
+  const statsData = localStorage.getItem('daily_brain_reset_stats');
+  const userName = statsData ? JSON.parse(statsData).userName || 'User' : 'User';
   
-  // Hash function for pseudo-randomness
+  // Hash function for pseudo-randomness using Date + UserName
   const hash = (str: string) => {
     let h = 0;
     for (let i = 0; i < str.length; i++) {
@@ -146,21 +143,26 @@ export const getDailyData = (): DailyData => {
     return Math.abs(h);
   };
 
-  const seed = hash(dayString + userSeed);
+  const seed = hash(dayString + userName);
   
   // ৫টি লজিক প্রশ্ন র্যান্ডম ভাবে নির্বাচন
   const dailyLogic: LogicQuestion[] = [];
   const indicesUsed = new Set<number>();
   
-  while (dailyLogic.length < 5) {
-    const idx = (seed + dailyLogic.length * 7) % LOGIC_POOL.length;
+  let attempts = 0;
+  while (dailyLogic.length < 5 && attempts < 100) {
+    // Using a different offset for each question slot based on the seed
+    const idx = (seed + dailyLogic.length * 13 + attempts) % LOGIC_POOL.length;
     if (!indicesUsed.has(idx)) {
       dailyLogic.push(LOGIC_POOL[idx]);
       indicesUsed.add(idx);
-    } else {
-        // Fallback if collision
-        dailyLogic.push(LOGIC_POOL[(idx + 1) % LOGIC_POOL.length]);
     }
+    attempts++;
+  }
+
+  // Fallback if loop failed to find unique ones
+  if (dailyLogic.length < 5) {
+      for(let i=0; i<5; i++) if(!dailyLogic[i]) dailyLogic[i] = LOGIC_POOL[i];
   }
 
   const vocab = VOCAB_POOL[seed % VOCAB_POOL.length];
